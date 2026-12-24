@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Biblioteca de Hikima</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body>
+<header class="page-header">
+  <h1>Biblioteca de Hikima</h1>
+  <p class="subtitle">O arquivo de Hikima — registros e ferramentas à espera de quem precisar.</p>
+  <div class="search-row">
+    <input id="search-input" type="search" placeholder="Buscar nos registros..." />
+  </div>
+  <div id="tag-filter-row" class="tag-filter-row"></div>
+</header>
+
+<main>
+  <p id="status-message" class="status-message" hidden></p>
+  <div id="skill-grid" class="skill-grid"></div>
+</main>
+
+<div id="detail-overlay" class="detail-overlay" hidden>
+  <div class="detail-panel">
+    <button id="detail-close" class="detail-close" aria-label="Fechar">×</button>
+    <h2 id="detail-title"></h2>
+    <div id="detail-body" class="detail-body"></div>
+    <h3>Arquivos</h3>
+    <ul id="detail-files"></ul>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
