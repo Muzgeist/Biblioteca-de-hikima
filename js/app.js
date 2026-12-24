@@ -1,5 +1,5 @@
 import { GITHUB_OWNER, GITHUB_REPO, SKILLS_FOLDER, SKILL_FILE_NAME } from './config.js';
-import { listSkillFolders, fetchSkillFiles, fetchTextFile, RateLimitError } from './githubApi.js';
+import { listSkillFolders, fetchSkillFiles, fetchTextFile, fetchBinaryFile, RateLimitError } from './githubApi.js';
 import { parseSkillMarkdown } from './skillParser.js';
 
 const grid = document.getElementById('skill-grid');
@@ -11,6 +11,7 @@ const detailTitle = document.getElementById('detail-title');
 const detailBody = document.getElementById('detail-body');
 const detailFiles = document.getElementById('detail-files');
 const detailClose = document.getElementById('detail-close');
+const detailDownloadZip = document.getElementById('detail-download-zip');
 
 let allSkills = [];
 let activeSkill = null;
@@ -137,7 +138,32 @@ function closeDetail() {
   activeSkill = null;
 }
 
+async function downloadActiveSkillZip() {
+  if (!activeSkill) return;
+  const zip = new JSZip();
+  const files = await fetchSkillFiles(GITHUB_OWNER, GITHUB_REPO, SKILLS_FOLDER, activeSkill.slug);
+  const skillMdFile = files.find((f) => f.name === SKILL_FILE_NAME);
+  const filesToZip = skillMdFile ? [skillMdFile, ...activeSkill.files] : activeSkill.files;
+  await Promise.all(
+    filesToZip.map(async (file) => {
+      const buffer = await fetchBinaryFile(file.download_url);
+      zip.file(file.name, buffer);
+    }),
+  );
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${activeSkill.slug}.zip`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 searchInput.addEventListener('input', applyFilters);
+
+detailDownloadZip.addEventListener('click', downloadActiveSkillZip);
 
 detailClose.addEventListener('click', closeDetail);
 overlay.addEventListener('click', (event) => {
