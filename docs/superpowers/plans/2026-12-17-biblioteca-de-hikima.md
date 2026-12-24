@@ -1,41 +1,44 @@
 # Biblioteca de Hikima Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Exception:** Task 1 and Task 7 contain steps that require the human partner to act on github.com (creating the repo, enabling Pages, eyeballing the live site) — whoever executes this plan must pause and ask the user to perform those specific steps rather than attempting them via Bash.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Exception:** Task 1 and Task 7 contain steps that require the human partner to act on github.com or in their own browser — whoever executes this plan must pause and ask the user to perform those specific steps rather than attempting them via Bash.
 
-**Goal:** Publish a static, zero-backend personal website on GitHub Pages that lists downloadable "skill" packages (tutorial + ready-to-run tools) a user can grab and attach to any AI chat.
+**Goal:** Publish a static, zero-backend personal website on GitHub Pages that lists downloadable "skill" packages (tutorial + ready-to-run tools) a user can grab and attach to any AI chat — styled in a distinctive "ink, parchment, iron and blood" identity tied to the user's own mythology (Hikima, goddess of rules/mind/creativity), not a generic template look.
 
-**Architecture:** Vanilla HTML/CSS/JS site with no build step. On load, `app.js` calls the public GitHub REST API to discover folders under `skills/`, reads each folder's `SKILL.md` (YAML-ish front-matter + markdown body), and renders cards with search, a detail view, and a client-side-generated `.zip` download per skill.
+**Architecture:** Vanilla HTML/CSS/JS site with no build step. On load, `js/app.js` calls the public GitHub REST API to discover folders under `skills/`, reads each folder's `SKILL.md` (YAML-ish front-matter + markdown body), and renders cards ("tomes") with text search, tag-chip filtering, a detail view, and a client-side-generated `.zip` download per skill.
 
-**Tech Stack:** Vanilla JS (ES modules), `marked` and `JSZip` via CDN for the browser, Node's built-in test runner (`node --test`) for the two pure-logic modules, Python 3 + `requests` + `beautifulsoup4` for the first migrated skill's tools, GitHub Pages for hosting.
+**Tech Stack:** Vanilla JS (ES modules), `marked` and `JSZip` via CDN for the browser, Google Fonts (`IM Fell English`, `Work Sans`) via CDN, Node's built-in test runner (`node --test`) for the two pure-logic modules, Python 3 + `requests` + `beautifulsoup4` for the first migrated skill's tools, GitHub Pages for hosting.
 
 **Spec:** `docs/superpowers/specs/2026-12-17-biblioteca-de-hikima-design.md`
 
 ## Global Constraints
 
-- GitHub account/owner: `Muzgeist`. Repository name: `biblioteca-de-hikima`.
-- Remote uses SSH (`git@github.com:Muzgeist/biblioteca-de-hikima.git`), matching the user's existing repos — do not switch to HTTPS.
-- No JS framework, no bundler, no npm dependencies for the site itself — only CDN scripts (`marked`, `JSZip`) loaded from `<script>` tags.
+- GitHub account/owner: `Muzgeist`. Repository name: exactly `Biblioteca-de-hikima` (capital B — this is the real, already-created repo; casing matters for the GitHub Pages URL path).
+- Remote uses SSH (`git@github.com:Muzgeist/Biblioteca-de-hikima.git`) — already configured, already pushed once (Task 1's repo-creation and first push already happened in conversation; this plan's Task 1 reflects what's left: scaffold files + `.nojekyll` + Pages already enabled by the user).
+- No JS framework, no bundler, no npm dependencies for the site itself — only CDN scripts (`marked`, `JSZip`) and CDN fonts (Google Fonts) loaded from tags in `index.html`.
+- **Never hardcode values that belong in one place.** `GITHUB_OWNER`, `GITHUB_REPO`, `SKILLS_FOLDER`, `SKILL_FILE_NAME` live only in `js/config.js` and are imported everywhere they're needed — `js/githubApi.js` itself stays generic (takes these as parameters, never references the literal strings internally).
+- File layout separates concerns: `css/` for styles, `js/` for scripts, `skills/` for skill packages. Nothing but `index.html` lives loose at the repo root (plus the standard dotfiles/`README.md`/`package.json`).
 - No automated DOM/browser tests (per spec, this is a single-user personal tool). Only the two pure-logic JS modules (`js/skillParser.js`, `js/githubApi.js`) get `node --test` coverage.
 - `package.json` must set `"type": "module"` so Node treats all `.js` files as ES modules, matching what browsers already do via `<script type="module">`.
 - Every GitHub API call in `js/githubApi.js` must accept an injectable `fetchImpl` parameter (default `fetch`) so tests never hit the network.
-- `.nojekyll` must exist at the repo root before the first push, or GitHub Pages' Jekyll processing can corrupt the `SKILL.md` front-matter and any `{{ }}`/`{% %}`-looking code samples.
+- **Visual identity (binding on every CSS/HTML task):** dark ink background as the page's resting state (not a "dark mode toggle" — the only state); skill cards are parchment-toned "tomes" with a hairline iron border, a single blood-red hairline across the top, and one small brass corner bracket — never a rounded white card with a drop shadow. Display headings use the `IM Fell English` typeface; body/UI text uses `Work Sans`. Red (`--blood-bright`) is reserved for interactive/live states only (focus, hover, the zip button) — never a fill color for static surfaces. Copy may lean into Hikima's voice in headers/subtitles/empty-states, but action labels (buttons) and error messages stay literal and unambiguous about what happened — see Task 5's copy table.
 
 ---
 
-### Task 1: Scaffold project and publish it to GitHub Pages
+### Task 1: Scaffold project files
+
+The repository already exists on GitHub (`Muzgeist/Biblioteca-de-hikima`), the SSH remote is already configured, an initial push (spec + plan docs) already happened, and GitHub Pages is already enabled (source: branch `main`, folder `/`). This task only adds the remaining scaffold files.
 
 **Files:**
 - Create: `.nojekyll`
 - Create: `.gitignore`
 - Create: `package.json`
 - Create: `README.md`
+- Create: `js/config.js`
 
 **Interfaces:**
-- Produces: the GitHub remote (`origin`) and the `main` branch pushed to GitHub, which every later task's `git push` depends on. Produces GitHub Pages serving from `main` / root.
+- Produces: `GITHUB_OWNER`, `GITHUB_REPO`, `SKILLS_FOLDER`, `SKILL_FILE_NAME` constants exported from `js/config.js`, consumed by `js/app.js` in Task 5 and indirectly by how Task 3's generic functions get called.
 
-- [ ] **Step 1: Create `.nojekyll`**
-
-Empty file (content doesn't matter, presence is what counts):
+- [ ] **Step 1: Create `.nojekyll`** (empty file — its mere presence stops GitHub Pages' Jekyll processor from mangling `SKILL.md` front-matter or any `{{ }}`/`{% %}`-looking code sample)
 
 ```
 ```
@@ -60,7 +63,16 @@ node_modules/
 }
 ```
 
-- [ ] **Step 4: Create `README.md`**
+- [ ] **Step 4: Create `js/config.js`**
+
+```js
+export const GITHUB_OWNER = 'Muzgeist';
+export const GITHUB_REPO = 'Biblioteca-de-hikima';
+export const SKILLS_FOLDER = 'skills';
+export const SKILL_FILE_NAME = 'SKILL.md';
+```
+
+- [ ] **Step 5: Create `README.md`**
 
 ```markdown
 # Biblioteca de Hikima
@@ -70,7 +82,7 @@ tutorial (`SKILL.md`) e as ferramentas prontas (scripts) que uma IA
 qualquer pode usar, sem precisar reescrever nada do zero a cada
 conversa nova.
 
-🔗 **Site:** https://muzgeist.github.io/biblioteca-de-hikima/
+🔗 **Site:** https://muzgeist.github.io/Biblioteca-de-hikima/
 
 ## Como funciona
 
@@ -84,8 +96,8 @@ skills/
 ```
 
 O site lê automaticamente a estrutura de `skills/` direto da API do
-GitHub (sem build step) e mostra cada uma como um card com busca,
-visualização do tutorial e download individual ou em `.zip`.
+GitHub (sem build step) e mostra cada uma como um card com busca, filtro
+por tag, visualização do tutorial e download individual ou em `.zip`.
 
 ## Como adicionar uma skill nova
 
@@ -113,6 +125,18 @@ arquivos: [arquivo1.py, arquivo2.py]
 ## Como funciona por dentro
 ```
 
+## Estrutura do projeto
+
+```
+index.html
+css/style.css
+js/config.js       # constantes (owner, repo, nomes de pasta/arquivo)
+js/skillParser.js  # parser do front-matter do SKILL.md
+js/githubApi.js    # cliente genérico da API do GitHub
+js/app.js          # liga tudo: busca, filtro, render, zip
+skills/*/          # cada skill
+```
+
 ## Desenvolvimento local
 
 Sem build step. Para rodar os testes de lógica (parser de
@@ -130,44 +154,13 @@ python3 -m http.server 8000
 ```
 ```
 
-- [ ] **Step 5: Commit the scaffold**
+- [ ] **Step 6: Commit and push**
 
 ```bash
-git add .nojekyll .gitignore package.json README.md
-git commit -m "Scaffold Biblioteca de Hikima project"
+git add .nojekyll .gitignore package.json README.md js/config.js
+git commit -m "Scaffold project files and centralize config constants"
+git push
 ```
-
-- [ ] **Step 6: Ask the user to create the GitHub repository**
-
-This step cannot be done via Bash (no `gh` CLI is installed, and installing it would require sudo). Ask the human partner to:
-1. Go to https://github.com/new
-2. Repository name: `biblioteca-de-hikima`
-3. Leave it **empty** — do NOT initialize with a README, .gitignore, or license (we already have local commits and want to push them as-is).
-4. Create it, then confirm back that it's done.
-
-- [ ] **Step 7: Add the remote and push**
-
-```bash
-git remote add origin git@github.com:Muzgeist/biblioteca-de-hikima.git
-git push -u origin main
-```
-
-- [ ] **Step 8: Verify the push succeeded**
-
-```bash
-git ls-remote origin main
-```
-
-Expected: a line showing a commit hash followed by `refs/heads/main` — confirms GitHub now has the branch.
-
-- [ ] **Step 9: Ask the user to enable GitHub Pages**
-
-Ask the human partner to open https://github.com/Muzgeist/biblioteca-de-hikima/settings/pages and set:
-- Source: "Deploy from a branch"
-- Branch: `main`, folder `/ (root)`
-- Save.
-
-Note there's no `index.html` yet, so the published URL will 404 until Task 5 — that's expected at this point. We're only flipping the setting on now so every future push auto-publishes.
 
 ---
 
@@ -178,7 +171,7 @@ Note there's no `index.html` yet, so the published URL will 404 until Task 5 —
 - Test: `js/skillParser.test.js`
 
 **Interfaces:**
-- Produces: `parseSkillMarkdown(text: string) -> { frontmatter: object, body: string }`, used by `app.js` in Task 5 and implicitly by the shape every other task assumes a `SKILL.md` parses into.
+- Produces: `parseSkillMarkdown(text: string) -> { frontmatter: object, body: string }`, used by `js/app.js` in Task 5.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -274,21 +267,21 @@ git push
 
 ---
 
-### Task 3: GitHub API client
+### Task 3: GitHub API client (generic — no owner/repo/folder hardcoded inside it)
 
 **Files:**
 - Create: `js/githubApi.js`
 - Test: `js/githubApi.test.js`
 
 **Interfaces:**
-- Consumes: nothing from earlier tasks.
+- Consumes: nothing from earlier tasks (deliberately generic/standalone).
 - Produces:
   - `class RateLimitError extends Error`
-  - `listSkillFolders(owner: string, repo: string, fetchImpl = fetch) -> Promise<string[]>`
-  - `fetchSkillFiles(owner: string, repo: string, slug: string, fetchImpl = fetch) -> Promise<Array<{name: string, type: string, download_url: string}>>`
+  - `listSkillFolders(owner: string, repo: string, skillsFolder: string, fetchImpl = fetch) -> Promise<string[]>`
+  - `fetchSkillFiles(owner: string, repo: string, skillsFolder: string, slug: string, fetchImpl = fetch) -> Promise<Array<{name: string, type: string, download_url: string}>>`
   - `fetchTextFile(downloadUrl: string, fetchImpl = fetch) -> Promise<string>`
   - `fetchBinaryFile(downloadUrl: string, fetchImpl = fetch) -> Promise<ArrayBuffer>`
-  All of these are consumed by `app.js` in Task 5 and Task 6.
+  All consumed by `js/app.js` in Task 5 and Task 6, always called with the constants from `js/config.js` (never with literal strings inline in `app.js`).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -336,7 +329,7 @@ test('listSkillFolders returns only directories', async () => {
       { name: 'README.md', type: 'file' },
     ]),
   ]);
-  const folders = await listSkillFolders('Muzgeist', 'biblioteca-de-hikima', fetchImpl);
+  const folders = await listSkillFolders('Muzgeist', 'Biblioteca-de-hikima', 'skills', fetchImpl);
   assert.deepEqual(folders, ['moodle-ava-downloader']);
 });
 
@@ -345,7 +338,7 @@ test('fetchSkillFiles returns the raw file list', async () => {
     { name: 'SKILL.md', type: 'file', download_url: 'https://raw.example/SKILL.md' },
   ];
   const fetchImpl = fakeFetch([jsonResponse(files)]);
-  const result = await fetchSkillFiles('Muzgeist', 'biblioteca-de-hikima', 'moodle-ava-downloader', fetchImpl);
+  const result = await fetchSkillFiles('Muzgeist', 'Biblioteca-de-hikima', 'skills', 'moodle-ava-downloader', fetchImpl);
   assert.deepEqual(result, files);
 });
 
@@ -366,7 +359,7 @@ test('throws RateLimitError on 403 with exhausted quota', async () => {
     jsonResponse({ message: 'rate limited' }, { status: 403, headers: { 'x-ratelimit-remaining': '0' } }),
   ]);
   await assert.rejects(
-    () => listSkillFolders('Muzgeist', 'biblioteca-de-hikima', fetchImpl),
+    () => listSkillFolders('Muzgeist', 'Biblioteca-de-hikima', 'skills', fetchImpl),
     RateLimitError,
   );
 });
@@ -404,13 +397,13 @@ async function githubGet(path, fetchImpl) {
   return response.json();
 }
 
-export async function listSkillFolders(owner, repo, fetchImpl = fetch) {
-  const items = await githubGet(`/repos/${owner}/${repo}/contents/skills`, fetchImpl);
+export async function listSkillFolders(owner, repo, skillsFolder, fetchImpl = fetch) {
+  const items = await githubGet(`/repos/${owner}/${repo}/contents/${skillsFolder}`, fetchImpl);
   return items.filter((item) => item.type === 'dir').map((item) => item.name);
 }
 
-export async function fetchSkillFiles(owner, repo, slug, fetchImpl = fetch) {
-  return githubGet(`/repos/${owner}/${repo}/contents/skills/${slug}`, fetchImpl);
+export async function fetchSkillFiles(owner, repo, skillsFolder, slug, fetchImpl = fetch) {
+  return githubGet(`/repos/${owner}/${repo}/contents/${skillsFolder}/${slug}`, fetchImpl);
 }
 
 export async function fetchTextFile(downloadUrl, fetchImpl = fetch) {
@@ -439,7 +432,7 @@ Expected: PASS (5 tests).
 
 ```bash
 git add js/githubApi.js js/githubApi.test.js
-git commit -m "Add GitHub API client for discovering skills"
+git commit -m "Add generic GitHub API client for discovering skills"
 git push
 ```
 
@@ -456,7 +449,7 @@ git push
 **Interfaces:**
 - Produces: the first real `skills/<slug>/` folder, which Task 5 and Task 6's manual verification steps rely on as live content to render against.
 
-- [ ] **Step 1: Create `moodle_common.py`** (generalizes the hard-coded `ava.mg.senac.br` base URL into an environment variable, and renames `senac_*` → `moodle_*`; the rest of the logic is unchanged from the version already validated against a real Moodle instance)
+- [ ] **Step 1: Create `moodle_common.py`** (generalizes the hard-coded `ava.mg.senac.br` base URL into an environment variable; the rest of the logic is unchanged from the version already validated against a real Moodle instance)
 
 ```python
 """Funções compartilhadas entre moodle_scan.py e moodle_download.py."""
@@ -583,7 +576,7 @@ def polite_sleep():
     time.sleep(0.25)
 ```
 
-- [ ] **Step 2: Create `moodle_scan.py`** (same logic as the validated `senac_scan.py`, import renamed)
+- [ ] **Step 2: Create `moodle_scan.py`**
 
 ```python
 #!/usr/bin/env python3
@@ -644,7 +637,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Step 3: Create `moodle_download.py`** (same logic as the validated `senac_download.py`, import renamed and docstring generalized)
+- [ ] **Step 3: Create `moodle_download.py`**
 
 ```python
 #!/usr/bin/env python3
@@ -869,7 +862,7 @@ cd skills/moodle-ava-downloader
 MOODLE_BASE_URL=https://example.invalid/edu python3 -c "import moodle_common; import moodle_scan; import moodle_download; print('ok')"
 ```
 
-Expected: `ok` printed, no `ImportError`/`SyntaxError`. (This can't exercise real network calls without a live Moodle + cookies — that already happened once this session against the real AVA Senac and worked; this step only guards against the renaming/refactor introducing a typo.)
+Expected: `ok` printed, no `ImportError`/`SyntaxError`.
 
 - [ ] **Step 5: Create `SKILL.md`**
 
@@ -1007,16 +1000,29 @@ git push
 
 ---
 
-### Task 5: Build the site UI — listing, search, detail view
+### Task 5: Build the site UI — "ink, parchment, iron and blood" identity, search, tag filters, detail view
 
 **Files:**
 - Create: `index.html`
-- Create: `style.css`
-- Create: `app.js`
+- Create: `css/style.css`
+- Create: `js/app.js`
 
 **Interfaces:**
-- Consumes: `parseSkillMarkdown` from `js/skillParser.js` (Task 2); `listSkillFolders`, `fetchSkillFiles`, `fetchTextFile`, `RateLimitError` from `js/githubApi.js` (Task 3).
-- Produces: a page-level `activeSkill` concept and the `#detail-overlay`/`#detail-download-zip` DOM elements that Task 6 wires a click handler onto.
+- Consumes: `GITHUB_OWNER`, `GITHUB_REPO`, `SKILLS_FOLDER`, `SKILL_FILE_NAME` from `js/config.js` (Task 1); `parseSkillMarkdown` from `js/skillParser.js` (Task 2); `listSkillFolders`, `fetchSkillFiles`, `fetchTextFile`, `RateLimitError` from `js/githubApi.js` (Task 3).
+- Produces: an `activeSkill` concept and the `#detail-overlay`/`#detail-download-zip` DOM elements that Task 6 wires a click handler onto.
+
+**Copy reference (keep these exact strings — thematic where it's safe, literal where clarity matters):**
+
+| Where | Text |
+|---|---|
+| `<title>` | Biblioteca de Hikima |
+| H1 | Biblioteca de Hikima |
+| Subtitle | O arquivo de Hikima — registros e ferramentas à espera de quem precisar. |
+| Search placeholder | Buscar nos registros... |
+| No results | Nenhum registro responde a essa busca. |
+| Rate limit | Os registros estão temporariamente inacessíveis — o limite de consultas da API do GitHub foi atingido. Tente de novo em alguns minutos. |
+| Generic load error | Não foi possível carregar os registros agora. |
+| Zip button | Baixar tudo (.zip) |
 
 - [ ] **Step 1: Create `index.html`**
 
@@ -1027,19 +1033,25 @@ git push
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Biblioteca de Hikima</title>
-<link rel="stylesheet" href="style.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/style.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body>
 <header class="page-header">
   <h1>Biblioteca de Hikima</h1>
-  <p class="subtitle">Skills prontas para baixar e usar em qualquer IA</p>
-  <input id="search-input" type="search" placeholder="Buscar por nome, descrição ou tag..." />
+  <p class="subtitle">O arquivo de Hikima — registros e ferramentas à espera de quem precisar.</p>
+  <div class="search-row">
+    <input id="search-input" type="search" placeholder="Buscar nos registros..." />
+  </div>
+  <div id="tag-filter-row" class="tag-filter-row"></div>
 </header>
 
 <main>
-  <p id="status-message" hidden></p>
+  <p id="status-message" class="status-message" hidden></p>
   <div id="skill-grid" class="skill-grid"></div>
 </main>
 
@@ -1053,69 +1065,108 @@ git push
   </div>
 </div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
 ```
 
-- [ ] **Step 2: Create `style.css`**
+- [ ] **Step 2: Create `css/style.css`**
 
 ```css
 :root {
-  --bg: #f7f7f5;
-  --fg: #1a1a1a;
-  --card-bg: #ffffff;
-  --card-border: #e2e2e0;
-  --accent: #6c5ce7;
-  --muted: #6b6b6b;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121212;
-    --fg: #ededed;
-    --card-bg: #1c1c1c;
-    --card-border: #2e2e2e;
-    --accent: #a29bfe;
-    --muted: #9a9a9a;
-  }
+  --ink: #171310;
+  --ink-soft: #2a2016;
+  --parchment: #e8daB2;
+  --parchment-edge: #b9a772;
+  --iron: #585b5e;
+  --iron-soft: #9a9d9f;
+  --brass: #9c7a3c;
+  --blood: #7a1f1f;
+  --blood-bright: #b33030;
+  --bone: #efe1c6;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  padding: 24px 16px 64px;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding: 32px 16px 64px;
+  background: var(--ink);
+  color: var(--bone);
+  font-family: "Work Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .page-header {
   max-width: 900px;
-  margin: 0 auto 32px;
+  margin: 0 auto 40px;
   text-align: center;
 }
 
 .page-header h1 {
-  margin: 0 0 4px;
-  font-size: 2rem;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 2.6rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  margin: 0 0 10px;
+  border-bottom: 2px solid var(--blood);
+  display: inline-block;
+  padding-bottom: 8px;
 }
 
 .subtitle {
-  color: var(--muted);
-  margin: 0 0 20px;
+  font-family: "IM Fell English", Georgia, serif;
+  font-style: italic;
+  color: var(--iron-soft);
+  font-size: 1.05rem;
+  margin: 0 0 24px;
+}
+
+.search-row {
+  display: flex;
+  justify-content: center;
 }
 
 #search-input {
   width: 100%;
-  max-width: 480px;
-  padding: 10px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  color: var(--fg);
+  max-width: 440px;
+  padding: 10px 16px;
+  border-radius: 2px;
+  border: 1px solid var(--iron);
+  background: var(--parchment);
+  color: var(--ink-soft);
+  font-family: "Work Sans", sans-serif;
   font-size: 1rem;
+}
+
+#search-input:focus {
+  outline: none;
+  border-color: var(--blood-bright);
+  box-shadow: 0 0 0 1px var(--blood-bright);
+}
+
+.tag-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.tag-chip {
+  font-family: "Work Sans", sans-serif;
+  font-size: 0.8rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--iron);
+  background: transparent;
+  color: var(--iron-soft);
+  cursor: pointer;
+}
+
+.tag-chip.active {
+  border-color: var(--blood-bright);
+  color: var(--bone);
+  background: rgba(179, 48, 48, 0.15);
 }
 
 main {
@@ -1123,35 +1174,64 @@ main {
   margin: 0 auto;
 }
 
+.status-message {
+  max-width: 640px;
+  margin: 0 auto 24px;
+  padding: 14px 18px;
+  border: 1px solid var(--blood);
+  border-radius: 2px;
+  background: var(--ink-soft);
+  color: var(--bone);
+  text-align: center;
+  font-size: 0.95rem;
+}
+
 .skill-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
+  gap: 20px;
 }
 
 .skill-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  padding: 18px;
+  position: relative;
+  background: var(--parchment);
+  color: var(--ink-soft);
+  border-left: 1px solid var(--iron);
+  border-right: 1px solid var(--iron);
+  border-bottom: 1px solid var(--iron);
+  border-top: 3px solid var(--blood);
+  border-radius: 2px;
+  padding: 20px;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.skill-card::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 14px;
+  height: 14px;
+  border-top: 2px solid var(--brass);
+  border-left: 2px solid var(--brass);
 }
 
 .skill-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent);
+  border-top-color: var(--blood-bright);
 }
 
 .skill-card h3 {
-  margin: 0 0 8px;
-  font-size: 1.1rem;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 400;
+  margin: 6px 0 10px;
 }
 
 .skill-card p {
-  margin: 0 0 12px;
-  color: var(--muted);
+  margin: 0 0 14px;
+  color: var(--ink-soft);
   font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 .tag-list {
@@ -1161,28 +1241,17 @@ main {
 }
 
 .tag {
-  font-size: 0.75rem;
-  padding: 2px 8px;
+  font-size: 0.72rem;
+  padding: 2px 10px;
   border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-  opacity: 0.85;
-}
-
-#status-message {
-  max-width: 700px;
-  margin: 0 auto 20px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  background: #fff3cd;
-  color: #664d03;
-  text-align: center;
+  border: 1px solid var(--parchment-edge);
+  color: var(--ink-soft);
 }
 
 .detail-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(23, 19, 16, 0.85);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -1192,68 +1261,86 @@ main {
 
 .detail-panel {
   position: relative;
-  background: var(--card-bg);
-  color: var(--fg);
+  background: var(--parchment);
+  color: var(--ink-soft);
   max-width: 700px;
   width: 100%;
-  border-radius: 12px;
-  padding: 32px;
+  border-radius: 2px;
+  border-top: 3px solid var(--blood);
+  padding: 36px;
+}
+
+.detail-panel h2 {
+  font-family: "IM Fell English", Georgia, serif;
+  font-weight: 400;
+  font-size: 1.8rem;
+  margin: 0 0 18px;
 }
 
 .detail-close {
   position: absolute;
-  top: 12px;
-  right: 16px;
+  top: 14px;
+  right: 18px;
   background: none;
   border: none;
-  font-size: 1.5rem;
-  color: var(--muted);
+  font-size: 1.6rem;
+  color: var(--iron);
   cursor: pointer;
 }
 
 .detail-body {
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .detail-body pre {
-  background: var(--bg);
-  padding: 12px;
-  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bone);
+  padding: 14px;
+  border-radius: 2px;
   overflow-x: auto;
+  font-family: "Courier New", monospace;
 }
 
 #detail-files {
   padding-left: 20px;
 }
 
+#detail-files a {
+  color: var(--blood);
+}
+
 .download-zip-btn {
-  margin-top: 16px;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
+  margin-top: 18px;
+  padding: 10px 20px;
+  border: 1px solid var(--blood-bright);
+  border-radius: 2px;
+  background: var(--blood-bright);
+  color: var(--bone);
+  font-family: "Work Sans", sans-serif;
   font-size: 1rem;
   cursor: pointer;
 }
 
 .download-zip-btn:hover {
-  opacity: 0.9;
+  background: var(--blood);
+}
+
+@media (max-width: 480px) {
+  .page-header h1 { font-size: 2rem; }
 }
 ```
 
-- [ ] **Step 3: Create `app.js`** (listing, search, and detail view only — the zip button is added in Task 6)
+- [ ] **Step 3: Create `js/app.js`** (listing, search, tag filtering, and detail view — the zip button is wired in Task 6)
 
 ```js
-import { listSkillFolders, fetchSkillFiles, fetchTextFile, RateLimitError } from './js/githubApi.js';
-import { parseSkillMarkdown } from './js/skillParser.js';
-
-const OWNER = 'Muzgeist';
-const REPO = 'biblioteca-de-hikima';
+import { GITHUB_OWNER, GITHUB_REPO, SKILLS_FOLDER, SKILL_FILE_NAME } from './config.js';
+import { listSkillFolders, fetchSkillFiles, fetchTextFile, RateLimitError } from './githubApi.js';
+import { parseSkillMarkdown } from './skillParser.js';
 
 const grid = document.getElementById('skill-grid');
 const statusMessage = document.getElementById('status-message');
 const searchInput = document.getElementById('search-input');
+const tagFilterRow = document.getElementById('tag-filter-row');
 const overlay = document.getElementById('detail-overlay');
 const detailTitle = document.getElementById('detail-title');
 const detailBody = document.getElementById('detail-body');
@@ -1262,6 +1349,7 @@ const detailClose = document.getElementById('detail-close');
 
 let allSkills = [];
 let activeSkill = null;
+const activeTags = new Set();
 
 function showStatus(message) {
   statusMessage.textContent = message;
@@ -1269,8 +1357,8 @@ function showStatus(message) {
 }
 
 async function loadSkill(slug) {
-  const files = await fetchSkillFiles(OWNER, REPO, slug);
-  const skillMdFile = files.find((f) => f.name === 'SKILL.md');
+  const files = await fetchSkillFiles(GITHUB_OWNER, GITHUB_REPO, SKILLS_FOLDER, slug);
+  const skillMdFile = files.find((f) => f.name === SKILL_FILE_NAME);
   if (!skillMdFile) return null;
   const text = await fetchTextFile(skillMdFile.download_url);
   const { frontmatter, body } = parseSkillMarkdown(text);
@@ -1289,12 +1377,12 @@ async function loadSkill(slug) {
 async function loadAllSkills() {
   let slugs;
   try {
-    slugs = await listSkillFolders(OWNER, REPO);
+    slugs = await listSkillFolders(GITHUB_OWNER, GITHUB_REPO, SKILLS_FOLDER);
   } catch (err) {
     if (err instanceof RateLimitError) {
-      showStatus('Limite de acesso à API do GitHub atingido. Tente novamente em alguns minutos.');
+      showStatus('Os registros estão temporariamente inacessíveis — o limite de consultas da API do GitHub foi atingido. Tente de novo em alguns minutos.');
     } else {
-      showStatus('Não foi possível carregar a lista de skills agora.');
+      showStatus('Não foi possível carregar os registros agora.');
     }
     return [];
   }
@@ -1311,8 +1399,51 @@ async function loadAllSkills() {
   return skills;
 }
 
+function renderTagFilters(skills) {
+  const allTags = new Set();
+  for (const skill of skills) {
+    for (const tag of skill.tags) allTags.add(tag);
+  }
+  tagFilterRow.innerHTML = '';
+  for (const tag of [...allTags].sort()) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'tag-chip';
+    chip.textContent = tag;
+    chip.addEventListener('click', () => {
+      if (activeTags.has(tag)) {
+        activeTags.delete(tag);
+        chip.classList.remove('active');
+      } else {
+        activeTags.add(tag);
+        chip.classList.add('active');
+      }
+      applyFilters();
+    });
+    tagFilterRow.appendChild(chip);
+  }
+}
+
+function applyFilters() {
+  const query = searchInput.value.trim().toLowerCase();
+  const filtered = allSkills.filter((skill) => {
+    const haystack = [skill.nome, skill.descricao, ...skill.tags].join(' ').toLowerCase();
+    const matchesText = haystack.includes(query);
+    const matchesTags = activeTags.size === 0 || skill.tags.some((t) => activeTags.has(t));
+    return matchesText && matchesTags;
+  });
+  renderSkills(filtered);
+}
+
 function renderSkills(skills) {
   grid.innerHTML = '';
+  if (skills.length === 0 && allSkills.length > 0) {
+    const empty = document.createElement('p');
+    empty.className = 'status-message';
+    empty.textContent = 'Nenhum registro responde a essa busca.';
+    grid.appendChild(empty);
+    return;
+  }
   for (const skill of skills) {
     const card = document.createElement('div');
     card.className = 'skill-card';
@@ -1341,14 +1472,7 @@ function closeDetail() {
   activeSkill = null;
 }
 
-searchInput.addEventListener('input', () => {
-  const query = searchInput.value.trim().toLowerCase();
-  const filtered = allSkills.filter((skill) => {
-    const haystack = [skill.nome, skill.descricao, ...skill.tags].join(' ').toLowerCase();
-    return haystack.includes(query);
-  });
-  renderSkills(filtered);
-});
+searchInput.addEventListener('input', applyFilters);
 
 detailClose.addEventListener('click', closeDetail);
 overlay.addEventListener('click', (event) => {
@@ -1357,6 +1481,7 @@ overlay.addEventListener('click', (event) => {
 
 loadAllSkills().then((skills) => {
   allSkills = skills;
+  renderTagFilters(skills);
   renderSkills(allSkills);
 });
 
@@ -1366,16 +1491,18 @@ export { activeSkill, openDetail, closeDetail };
 - [ ] **Step 4: Commit and push**
 
 ```bash
-git add index.html style.css app.js
-git commit -m "Build skill listing, search, and detail view"
+git add index.html css/style.css js/app.js
+git commit -m "Build skill listing, search, tag filters, and detail view with the Hikima identity"
 git push
 ```
 
 - [ ] **Step 5: Manual verification (requires the human partner)**
 
-Wait about a minute for GitHub Pages to rebuild, then ask the user to open https://muzgeist.github.io/biblioteca-de-hikima/ and confirm:
-- The "Download de conteúdo de AVA/Moodle" card appears with its description and tags.
-- Typing "moodle" (or any matching word) in the search box keeps the card visible; typing something unrelated (e.g. "zzz") hides it.
+Wait about a minute for GitHub Pages to rebuild, then ask the user to open https://muzgeist.github.io/Biblioteca-de-hikima/ and confirm:
+- The page renders in the dark ink/parchment identity (not a generic white page) with the "IM Fell English" title font visibly loaded.
+- The "Download de conteúdo de AVA/Moodle" card appears as a parchment tile with its description and tags.
+- Tag chips appear above the grid (one per unique tag across loaded skills) and clicking one filters the grid; clicking it again un-filters.
+- Typing in the search box filters the same way; typing something that matches nothing shows "Nenhum registro responde a essa busca."
 - Clicking the card opens the detail view with the rendered tutorial text and lists `moodle_common.py`, `moodle_scan.py`, `moodle_download.py` as files with working download links.
 
 ---
@@ -1384,12 +1511,12 @@ Wait about a minute for GitHub Pages to rebuild, then ask the user to open https
 
 **Files:**
 - Modify: `index.html` (add the zip button inside `.detail-panel`)
-- Modify: `app.js` (import `fetchBinaryFile`, add the zip-building function, wire the button)
+- Modify: `js/app.js` (import `fetchBinaryFile`, add the zip-building function, wire the button)
 
 **Interfaces:**
-- Consumes: `fetchSkillFiles`, `fetchBinaryFile` from `js/githubApi.js` (Task 3); `activeSkill` state and `#detail-overlay` from Task 5's `app.js`.
+- Consumes: `fetchSkillFiles`, `fetchBinaryFile` from `js/githubApi.js` (Task 3); `GITHUB_OWNER`, `GITHUB_REPO`, `SKILLS_FOLDER`, `SKILL_FILE_NAME` from `js/config.js`; `activeSkill` state and `#detail-overlay` from Task 5's `js/app.js`.
 
-- [ ] **Step 1: Add `fetchBinaryFile` usage — modify `index.html`**
+- [ ] **Step 1: Modify `index.html`**
 
 Add this line right after the `</ul>` that closes `#detail-files` (still inside `.detail-panel`):
 
@@ -1397,21 +1524,21 @@ Add this line right after the `</ul>` that closes `#detail-files` (still inside 
     <button id="detail-download-zip" class="download-zip-btn">Baixar tudo (.zip)</button>
 ```
 
-- [ ] **Step 2: Modify `app.js`'s import line**
+- [ ] **Step 2: Modify `js/app.js`'s import line**
 
 Change:
 
 ```js
-import { listSkillFolders, fetchSkillFiles, fetchTextFile, RateLimitError } from './js/githubApi.js';
+import { listSkillFolders, fetchSkillFiles, fetchTextFile, RateLimitError } from './githubApi.js';
 ```
 
 to:
 
 ```js
-import { listSkillFolders, fetchSkillFiles, fetchTextFile, fetchBinaryFile, RateLimitError } from './js/githubApi.js';
+import { listSkillFolders, fetchSkillFiles, fetchTextFile, fetchBinaryFile, RateLimitError } from './githubApi.js';
 ```
 
-- [ ] **Step 3: Add the DOM reference and the zip function to `app.js`**
+- [ ] **Step 3: Add the DOM reference and the zip function to `js/app.js`**
 
 Add near the other `document.getElementById` calls:
 
@@ -1425,8 +1552,8 @@ Add this function (anywhere after `closeDetail` is defined):
 async function downloadActiveSkillZip() {
   if (!activeSkill) return;
   const zip = new JSZip();
-  const files = await fetchSkillFiles(OWNER, REPO, activeSkill.slug);
-  const skillMdFile = files.find((f) => f.name === 'SKILL.md');
+  const files = await fetchSkillFiles(GITHUB_OWNER, GITHUB_REPO, SKILLS_FOLDER, activeSkill.slug);
+  const skillMdFile = files.find((f) => f.name === SKILL_FILE_NAME);
   const filesToZip = skillMdFile ? [skillMdFile, ...activeSkill.files] : activeSkill.files;
   await Promise.all(
     filesToZip.map(async (file) => {
@@ -1455,7 +1582,7 @@ detailDownloadZip.addEventListener('click', downloadActiveSkillZip);
 - [ ] **Step 4: Commit and push**
 
 ```bash
-git add index.html app.js
+git add index.html js/app.js
 git commit -m "Add client-side .zip download per skill"
 git push
 ```
@@ -1473,15 +1600,15 @@ Ask the user to open the live site, click the Moodle skill card, click "Baixar t
 - [ ] **Step 1: Automated structural check of the deployed site**
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}\n" https://muzgeist.github.io/biblioteca-de-hikima/
-curl -s https://muzgeist.github.io/biblioteca-de-hikima/ | grep -o 'id="skill-grid"'
+curl -s -o /dev/null -w "%{http_code}\n" https://muzgeist.github.io/Biblioteca-de-hikima/
+curl -s https://muzgeist.github.io/Biblioteca-de-hikima/ | grep -o 'id="skill-grid"'
 ```
 
-Expected: `200` on the first line, `id="skill-grid"` printed on the second — confirms the static HTML shipped correctly (this does not execute JS, so it cannot confirm the cards render — that's the next step).
+Expected: `200` on the first line, `id="skill-grid"` printed on the second.
 
 - [ ] **Step 2: Ask the user to confirm the full experience in their own browser**
 
-Ask them to open https://muzgeist.github.io/biblioteca-de-hikima/ fresh (hard refresh) and confirm, as a final sign-off:
-- The page loads with no visible error banner.
-- The Moodle skill card is there, search works, detail view renders, and the `.zip` download works (already checked in Task 6, re-confirm here as part of the full flow).
+Ask them to open https://muzgeist.github.io/Biblioteca-de-hikima/ fresh (hard refresh) and confirm, as a final sign-off:
+- The page loads with no visible error banner, in the ink/parchment identity.
+- The Moodle skill card is there, search and tag filters work, detail view renders, and the `.zip` download works.
 - This confirms v1 is live and working end-to-end — no further action needed unless they spot something wrong.
